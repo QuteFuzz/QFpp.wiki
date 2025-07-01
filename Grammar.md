@@ -17,3 +17,5 @@ gate_application =
 ```
 
 These grammars do not define all the features supported by each language, but we have plans to gradually add support for generation of new features. 
+
+Commonly used tokens are defined in [`tokens.bnf`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/examples/tokens.bnf) which is parsed first, and appended to all other grammar definitions.
