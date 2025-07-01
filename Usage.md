@@ -1,4 +1,4 @@
-### Build with:
+### Build with
 
 ```sh
 mkdir build
@@ -9,7 +9,7 @@ make
 
 Use `cmake -DCMAKE_BUILD_TYPE=Debug ..` for debug symbols and other logging info, run with `./fuzzer`.
 
-### Commands:
+### Commands
 - `h` : help
 - `quit`: quit program
 - `print`: print grammar if any has been set
