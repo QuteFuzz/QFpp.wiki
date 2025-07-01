@@ -41,3 +41,27 @@ The snippet above shows a simple scoring function, which maximizes `ASP` while m
 
 When you run the tool, it outputs QIGs for the main circuit, as well as for any generated subroutines.
 
+Given a circuit like
+```py
+main_circ = Circuit()
+qreg0 = main_circ.add_q_register("qreg0",2)
+qreg1 = main_circ.add_q_register("qreg1",1)
+qreg2 = main_circ.add_q_register("qreg2",1)
+
+main_circ.add_gate(sub0,[qreg0[0], qreg0[1], qreg1[0]])
+main_circ.X(qreg1[0])
+main_circ.U1(0.270360,qreg1[0])
+main_circ.add_gate(sub0,[qreg0[0], qreg0[1], qreg2[0]])
+main_circ.Y(qreg0[1])
+main_circ.Z(qreg0[0])
+main_circ.Rx(0.407604,qreg1[0])
+main_circ.X(qreg1[0])
+main_circ.add_gate(sub0,[qreg0[0], qreg0[1], qreg1[0]])
+main_circ.add_gate(sub0,[qreg0[0], qreg0[1], qreg1[0]])
+```
+
+The QIG looks like
+
+![image](https://github.com/user-attachments/assets/fc033d80-c772-4008-ae21-0eb0faeab918)
+
+
