@@ -1,4 +1,4 @@
-After the grammar has been parsed, an AST is built. The logic that does this written [here](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/src/ast.cpp). In order to make the AST well-formed, constraints are activated to force generation down certain paths in the grammar depending on context. As an example, each time a control gate is reached in the AST, a constraint on the rule `qubit_list` is activated, which will make it return a branch with 2 `qubits`. 
+After the grammar has been parsed, an AST is built. The logic that does this written [here](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/src/ast.cpp). In order to make the AST well-formed, constraints are activated to force generation down certain paths in the grammar depending on context. As an example, each time a control gate is reached in the AST, a constraint on the rule `qubit_list` is activated, which will make it return a branch with 2 qubits. 
 
 ## Constraint types
 Each of these can be activated to take effect on any rule in the grammar.
