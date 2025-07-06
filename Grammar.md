@@ -1,5 +1,9 @@
 With enough abstraction, we think it's possible to define programs for multiple quantum software stacks. However, we would require them to use some of the same grammar rules, which the tool uses to build the AST using abstractions of those rules.
 
+This is still a work-in-progress. We will continuously add to it as we see fit in order to facilitate support for generation of more complex programs. In its current state, it is able to generate programs in qiskit and pytket without control-flow.
+
+For examples of usage, see [`examples`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/examples).
+
 ## Currently supported rules
 
 ### Gates
@@ -116,6 +120,3 @@ Name of top-level circuit
 
 **Required!**
 AST uses this to add top-level circuit name to the AST, usually `main`
-
-
-This is still a work-in-progress. We will continuously add to it as we see fit in order to facilitate support for generation of more complex programs. In its current state, it is able to generate programs in qiskit and pytket without control-flow.
