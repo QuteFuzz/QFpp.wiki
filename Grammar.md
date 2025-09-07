@@ -9,4 +9,4 @@ compound_stmt = qubit_op
                 | if_stmt;
 ```
 
-Otherwise, each 
+Otherwise, each front-end can define rules specific to that language without porting them to other front-ends if not needed. See [here](https://github.com/QuteFuzz/QuteFuzz2.0/tree/main/grammar_definitions) for grammar definitions.
