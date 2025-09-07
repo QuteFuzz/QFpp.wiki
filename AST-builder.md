@@ -63,8 +63,6 @@ bit_defs_external = (bit_def_external NEWLINE)+;
 body = compound_stmts;
 ```
 
-The semantic definitions of these rules are defined [here]. This is the only thing that needs to be respected when defining any language's grammar.
-
 ### AST as DAG
 
 While the AST is being built, an alternate representation of it, in the form of a DAG is prepared. The vertices of the DAG represent gates, while the edges represent qubits. The entire structure essentially shows the qubit-flow through the circuit. This representation lends itself better for graph theoretic metric calculation, which allows us to score the circuit. More on this [here].
