@@ -26,7 +26,7 @@ make
 
 Use `cmake -DCMAKE_BUILD_TYPE=Debug ..` for debug symbols and other logging info
 
-4. Run with `./fuzzer`.
+4. Run with `./fuzzer`, which should be in the `build` directory.
 
 ### Commands
 - `h` : help
