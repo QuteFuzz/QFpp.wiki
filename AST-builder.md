@@ -1,67 +1,61 @@
-All code under `src/ast` and `include/ast` is used to build the AST given an entry point into a grammar. Starting from this entry point, random branches are chosen from the grammar and followed recursively until the entire AST has been built up. There are many rules defined in the grammar that require certain things to happen, for example, when the rule `qubit` is reached, a new `Resource::Qubit` node needs to be added to the AST.
+All code under `src/ast` and `include/ast` is used to build the AST given an entry point into a grammar. Starting from this entry point, random branches are chosen from the grammar and followed recursively until the entire AST has been built up. 
 
-For a lot of these "special" rules, we define specific node types for them, in order to set specific constraints on the children that the node can have, change indentation, set certain parameters, and other reasons. Consider how a list of qubits is built. The rule is defined as: 
+Consider this snippet:
 
 ```
-qubit_list  = qubit (COMMA SPACE qubit)*;
-```
+EXTERNAL {
 
-And the node that's created for this rule:
-```c++
-case Common::qubit_list: {
-	unsigned int num_qubits = context.get_current_gate_num_qubits();
-	return std::make_shared<Qubit_list>(num_qubits);
+qubit_defs = (qubit_def NEWLINE)+;
+
+bit_defs = (bit_def NEWLINE)+;
+
+singular_qubit_def = 
+    qubit_def_name ' = Qubit("'  qubit_def_name '",0)' NEWLINE circuit_name ".add_qubit(" qubit_def_name ")";
+
+register_qubit_def = 
+    qubit_def_name "=" circuit_name '.add_q_register("' qubit_def_name '",' qubit_def_size ")";
+
+singular_bit_def = 
+    bit_def_name '= Bit("' bit_def_name '", 0)' NEWLINE circuit_name ".add_bit(" bit_def_name ")";
+
+register_bit_def = 
+    bit_def_name "=" circuit_name '.add_c_register("' bit_def_name '",' bit_def_size ")";
 }
+
+body = EXTERNAL::qubit_defs EXTERNAL::bit_defs NEWLINE compound_stmts;
+
+compound_stmts = (compound_stmt NEWLINE)+;
+
+compound_stmt = qubit_op;
+
+qubit_op = gate_op | subroutine_op;
+
+gate_op = gate_name "(" gate_op_args ")";
+
+subroutine_op = subroutine "(" subroutine_op_args ")";
 ```
 
-We need to know the number of qubits the current gate requires as input, which controls the number of `qubit` nodes that should be created. This is ensured by setting a constraint:
-```c++
-Qubit_list(unsigned int num_qubits_in_list):
-     Node("qubit_list", Common::qubit_list)
-     {
-         add_constraint(Common::qubit, num_qubits_in_list);
-     }
+Given an entry point of `body`, there's only one branch to pick, so that's used to add nodes to the AST node `*body*` (Nodes corresponding to terms in the grammar will be surrounded by ** in the wiki). The term `EXTERNAL::qubit_defs`, implies the builder should go to the rule called `qubit_defs`, specifically the one in `EXTERNAL` scope. The builder will create a set of qubit definitions with the given scope, and return a `*qubit_defs*` node, which knows the number of qubit definitions that have been created. This number is used to set a constraint on the number of `qubit_def` terms that should be in the branch chosen for the rule `qubit_defs`. 
+
+```C++
+class Qubit_defs : public Node {
+
+    public:
+
+        Qubit_defs(unsigned int num_defs):
+            Node("qubit_defs", Token::QUBIT_DEFS, indentation_tracker)
+        {
+            add_constraint(Token::QUBIT_DEF, num_defs);
+        }
+
+    private:
+
+};
 ```
 
-This constraint is used to make sure that when a random branch is being chosen within the grammar, the branch has exactly `num_qubits_in_list` occurances of the rule `qubit`. 
+The constraint information is used within the branch picker, where it randomly picks a branch until it finds one that satisfies the constraint:
+```C++
 
-Using just this, we are able to make sure the final AST is well-formed. 
-
-Note that although the grammar needs to use specific rule names in order for the builder to work, this constraint is only limited to rules that need to be controlled in some way to make the circuit well-formed. The grammar can define any other rules and syntax it wants, as needed by the language being defined. 
-
-For example, consider the definition of `block` in:
-- `guppy.bnf`:
-```shell
-block = non_comptime_block
-        | comptime_block;
-
-# A main block in guppy is a special case, where it cannot contain external qubit defs or any qubits, but could contain regular inputs?
-# It also needs to be comptime to apply other subcircuits
-main_block = main_block_def NEWLINE INDENT body discard_internal_qubits simple_stmt DEDENT NEWLINE;
-main_block_def = "@guppy.comptime" NEWLINE "def " circuit_name LPAREN RPAREN " -> None" COLON;
-
-non_comptime_block = block_def NEWLINE INDENT body discard_internal_qubits simple_stmt DEDENT NEWLINE;
-block_def   = "@guppy" NEWLINE "def " circuit_name LPAREN block_args RPAREN " -> None" type COLON;
-
-comptime_block = comptime_block_def NEWLINE INDENT body discard_internal_qubits simple_stmt DEDENT NEWLINE;
-comptime_block_def =  "@guppy.comptime" NEWLINE "def " circuit_name LPAREN block_args RPAREN " -> None" type COLON;
-
-body   = qubit_defs_internal compound_stmts;
-```
-- `pytket.bnf`:
-```shell
-block     = block_def NEWLINE qubit_defs_external_owned bit_defs_external NEWLINE body NEWLINE;
-
-block_def = circuit_name " = Circuit()";
-
-main_block_def = block_def;
-
-qubit_defs_external_owned = (qubit_def_external NEWLINE)+;
-
-bit_defs_external = (bit_def_external NEWLINE)+;
-
-body = compound_stmts;
-```
 
 ### AST as DAG
 
