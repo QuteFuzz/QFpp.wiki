@@ -55,7 +55,52 @@ class Qubit_defs : public Node {
 
 The constraint information is used within the branch picker, where it randomly picks a branch until it finds one that satisfies the constraint:
 ```C++
+Branch branch = branches[random_int(size - 1)];
 
+#ifdef DEBUG
+INFO("Picking branch for " + token.value + STR_SCOPE(scope) + " while satisfying constraint " + parent->get_debug_constraint_string());
+#endif
+
+while(!parent->branch_satisfies_constraint(branch)){
+    branch = branches[random_int(size - 1)];
+}
+
+return branch;
+```
+
+Following the creation of the `*qubit_defs*` node, say 2 definitions were created, then the next branch that would be followed is:
+
+```
+qubit_def NEWLINE qubit_def NEWLINE;
+``` 
+
+Note that `NEWLINE` doesn't affect the constraint. This is because it looks for a specific token kind. Also, the version of the rule chosen follows the scope given in the rule declaration.
+
+The same idea is used when choosing the size of `gate_op_args` depending on the gate chosen at `gate_name` Each gate type stores the number of inputs it expects, and this information is used to create the constraint
+
+```C++
+class Gate_op_args : public Node {
+
+    public:
+
+        Gate_op_args(const std::shared_ptr<Gate> current_gate):
+            Node("gate_op_args", Token::GATE_OP_ARGS)
+        {
+
+            if(*current_gate == Token::SUBROUTINE){
+                ERROR("Gate op args cannot be used on subroutine!");
+            
+            } else {
+                add_constraint(Token::FLOAT_LIST, current_gate->get_num_floats() > 0);
+                add_constraint(Token::BIT_LIST, current_gate->get_num_external_bits() > 0);
+            }
+
+        }
+
+    private:
+
+};
+```
 
 ### AST as DAG
 
