@@ -77,10 +77,16 @@ The current rule is used to add branches to the correct rule.
 The token `qubit_list` will be seen first, and it has a special token type `Token::QUBIT_LIST`, which is a type of rule. When the `=` token is seen, the builder looks at the previous token, and uses it to check for existence of a rule with the corresponding token and scope.
 
 ```c
-bool operator==(const Rule& other) const { 
-    bool scope_matches = (scope == NO_SCOPE) ? (scope == other.get_scope()) : (scope & other.get_scope());
+bool scope_matches(const U8& a, const U8& b){
+    if((a == NO_SCOPE) || (b == NO_SCOPE)){
+        return a == b;
+    } else {
+        return a & b;
+    }
+}
 
-    return (token == other.get_token()) && scope_matches;
+bool operator==(const Rule& other) const { 
+    return (token == other.get_token()) && scope_matches(scope, other.get_scope());
 }
 ```
 *Definition of equality in `Rule`*
@@ -96,7 +102,7 @@ All rules have by default the `scope` flag set to 0.
 These are used to change the scope of rule definitions like below. The scope is also carried to the rules declared within a rule definition, unless the rule declaration explicitly declares its own scope. 
 
 This is pulled from [`meta-grammar.qf`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/grammar_definitions/meta-grammar.qf)
-```
+```sh
 INTERNAL {
     qubit_def = singular_qubit_def | register_qubit_def;
 
@@ -112,7 +118,7 @@ EXTERNAL {
 
 Because rule pointers are checked for existence both on token matching and scope matching, this effectively leads to creation of 2 different rule pointers for each of the rules above, each with different scope flags.
 
-```
+```sh
 qubit_def = singular_qubit_def  | register_qubit_def  ;  [scope flag (OWD INT EXT): 010]
 
 singular_qubit_def =  ;  [scope flag (OWD INT EXT): 010]
@@ -160,14 +166,15 @@ register_qubit_def = qubit_def_name ":array[qubit, " qubit_def_size "]";
 
 }
 ```
-
 Which automatically adds branches to the rule with matching token and scope.
 
+**Note** also that you can extend the flags, here adding `OWNED` to internal. This will have the effect of making the qubit definitions have a scope `110`, but the rule pointer used will be the one defined in the meta-grammar. This is a side-effect of the way rule pointers are defined to be equal, notable, the scopes are ANDed together, unless `NO_SCOPE = 0` is passed, in which case we need use `==`.
+
 To declare a rule with a specific scope, you do:
-```
-`body  = INTERNAL::qubit_defs NEWLINE compound_stmts;`
+```sh
+body  = INTERNAL::qubit_defs NEWLINE compound_stmts;
 ```
 
-Note that one does not need to declare the exact scope, it works like a bitmask, not checked for exact equality. 
+**Note** that one does not need to declare the exact scope, for the same reason as above.
 
-Note that you can define scope for any rule you define, but it wouldn't make a difference in the generator i.e, the generator only expects resource definitions to use the scopes. 
+You can use these keywords for any rules (there's no check to make sure scope is only defined for resource definitions) but it wouldn't make a difference in the generator i.e, the generator only expects resource definitions to use the scopes. 
