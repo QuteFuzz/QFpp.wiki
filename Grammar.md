@@ -23,5 +23,31 @@ std::vector<Term> terms;
 std::variant<std::shared_ptr<Rule>, std::string> value;
 ```
 
+The grammar builder tokenises the `.qf` file, and builds the grammar such into the data structure described above. The rules which have semantic meaning have special token types, but they're also recognised as rules. In essence, any term written without quotes, as well as the special rules, are kinds of rules. The special token kinds are used in the AST builder to create the corresponding nodes to be added to the AST.
+
+Wildcards are handled by expanding them out up to a `WILDCARD_MAX`, set to 5 arbitrarily. For example
+```
+disjunction =
+    conjunction ('or' conjunction )+
+```
+
+becomes
+
+```
+disjunction = conjunction "or" conjunction  | conjunction "or" conjunction "or" conjunction  | conjunction "or" conjunction "or" conjunction "or" conjunction  | conjunction "or" conjunction "or" conjunction "or" conjunction "or" conjunction  | conjunction "or" conjunction "or" conjunction "or" conjunction "or" conjunction "or" conjunction  | conjunction  ;
+```
+
+in the data structure.
+
+
+**Note:**
+
+The grammar builder is limited in the complexity of BNF syntax it recognises correctly, specifically when it comes to wildcards. For instance, it will **not** deal with rule definitions like
+```
+example_rule_def = (hello)* world ("i have arrived!")+; 
+```
+correctly. 
+
+
 
 
