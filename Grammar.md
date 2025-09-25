@@ -145,7 +145,7 @@ register_bit_def =  ;  [scope flag (OWD INT EXT): 001]
 ```
 
 So in [`guppy.qf`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/grammar_definitions/guppy.qf), which imports the meta-grammar, you can create a definition of `singular_qubit_def` in any scope
-```
+```sh
 INTERNAL OWNED {
 
 qubit_defs = (qubit_def NEWLINE)*;
