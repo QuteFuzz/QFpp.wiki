@@ -168,7 +168,26 @@ register_qubit_def = qubit_def_name ":array[qubit, " qubit_def_size "]";
 ```
 Which automatically adds branches to the rule with matching token and scope.
 
-**Note** also that you can extend the flags, here adding `OWNED` to internal. This will have the effect of making the qubit definitions have a scope `110`, but the rule pointer used will be the one defined in the meta-grammar. This is a side-effect of the way rule pointers are defined to be equal, notable, the scopes are ANDed together, unless `NO_SCOPE = 0` is passed, in which case we need use `==`.
+**Note** also that you can extend the flags, here adding `OWNED` to internal. This will have the effect of making the qubit definitions have a scope `110`, but the rule pointer used will be the one defined in the meta-grammar. 
+```sh
+=======================================
+              BLOCK INFO               
+=======================================
+Owner: main_circuit
+Target num qubits 
+ EXTERNAL: 3
+ INTERNAL: 4
+Target num bits 
+ EXTERNAL: 1
+ INTERNAL: 1
+
+Qubit definitions 
+name: qubit0  [scope flag (OWD INT EXT): 110]
+name: qubit1  [scope flag (OWD INT EXT): 110]
+name: qreg2 size: 2 [scope flag (OWD INT EXT): 110]
+```
+
+This is a side-effect of the way rule pointers are defined to be equal, notable, the scopes are ANDed together, unless `NO_SCOPE = 0` is passed, in which case we need use `==`.
 
 To declare a rule with a specific scope, you do:
 ```sh
