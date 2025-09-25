@@ -6,7 +6,22 @@ We also think this is a viable strategy, because current quantum programming lan
 
 ## Internal data structure
 
-A grammar is defined as a set of rule pointers.
-```C++
+- A grammar is defined as a set of rule pointers.
+```c
 std::vector<std::shared_ptr<Rule>> rule_pointers;
 ```
+- A `Rule` is defined as a set of branches.
+```c
+std::vector<Branch> branches;
+```
+- A `Branch` is defined as a set of terms.
+```c
+std::vector<Term> terms;
+```
+- A `Term` is defined as either a pointer to `Rule` or a `std::string`.
+```c
+std::variant<std::shared_ptr<Rule>, std::string> value;
+```
+
+
+
