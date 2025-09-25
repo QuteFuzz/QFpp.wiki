@@ -3,8 +3,45 @@ All code under `src/ast` and `include/ast` is used to build the AST given an ent
 Some of the rules used in the grammar have special semantics, as described below.
 
 ## Special Rule semantics
-  
 
+| Rule | Description | Example (chosen sporadically from all grammars) |
+|------|-------------|---------|
+|`subroutine_defs` | A set of subroutine definitions | `subroutine_defs = (block NEWLINE subroutine_def_footer)*;`
+|`block` | The simplest compilation unit. At the moment, it represents all circuit definitions. Maybe it'll mean something more in the future. | `block = circuit_def_header NEWLINE INDENT body "    return" DEDENT NEWLINE;` | 
+| `body` | A set of statements that make up the inner portion of the block or control flow | From guppy: `body  = INTERNAL::qubit_defs NEWLINE compound_stmts;` From pytket: `body = EXTERNAL::qubit_defs EXTERNAL::bit_defs NEWLINE compound_stmts;` |
+| `qubit_defs` | A set of qubit definitions | `qubit_defs = qubit_def (COMMA qubit_def)*;` |
+| `bit_defs` | A set of bit definitions | `bit_defs = (bit_def NEWLINE)+;` |
+
+We also allow resource definitions to be scoped, using `INTERNAL`, `EXTERNAL`, `OWNED` keywords. 
+
+```
+INTERNAL OWNED {
+
+qubit_defs = (qubit_def NEWLINE)*;
+
+singular_qubit_def = qubit_def_name "= qubit()";
+
+register_qubit_def = qubit_def_name "=array(qubit() for _ in range(" qubit_def_size "))";
+
+}
+
+EXTERNAL {
+
+qubit_defs = qubit_def (COMMA qubit_def)*;
+
+singular_qubit_def = qubit_def_name COLON "qubit";
+
+register_qubit_def = qubit_def_name ":array[qubit, " qubit_def_size "]";
+
+}
+```
+
+And declare like so
+`body  = INTERNAL::qubit_defs NEWLINE compound_stmts;`
+
+Note that one does not need to declare the exact scope, it works like a bitmask, not checked for exact equality. This can technically be done for any rule you define, but it wouldn't make a difference in the generator i.e, the generator only expects resource definitions to use the scopes, all other rules have `NO_SCOPE = 0` by default.
+
+### Example
 Consider this snippet:
 
 ```
@@ -107,7 +144,7 @@ class Gate_op_args : public Node {
 };
 ```
 
-### AST as DAG
+## AST as DAG
 
 While the AST is being built, an alternate representation of it, in the form of a DAG is prepared. The vertices of the DAG represent gates, while the edges represent qubits. The entire structure essentially shows the qubit-flow through the circuit. This representation lends itself better for graph theoretic metric calculation, which allows us to score the circuit. More on this [here].
 
