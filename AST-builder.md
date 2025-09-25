@@ -1,5 +1,10 @@
 All code under `src/ast` and `include/ast` is used to build the AST given an entry point into a grammar. Starting from this entry point, random branches are chosen from the grammar and followed recursively until the entire AST has been built up. 
 
+Some of the rules used in the grammar have special semantics, as described below.
+
+## Special Rule semantics
+  
+
 Consider this snippet:
 
 ```
