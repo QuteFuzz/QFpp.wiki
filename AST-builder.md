@@ -1,6 +1,8 @@
+## Overview
+
 All code under `src/ast` and `include/ast` is used to build the AST given an entry point into a grammar. Starting from this entry point, random branches are chosen from the grammar and followed recursively until the entire AST has been built up. 
 
-Some of the rules used in the grammar have special semantics, as described below.
+Some of the rules used in the grammar have special semantics, as described below. You will notice that these special rules have corresponding nodes in the generation engine. This is because we often need to apply constraints on the number of children a certain node must generate in order for the final circuit to be well-formed. For example, a special `qubit_defs` node is needed such that it contains a constraint that allows the branch picker to pick a child branch which contains a certain number of `qubit_def` children.
 
 ## Special Rule semantics
 
