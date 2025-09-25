@@ -6,20 +6,27 @@ We also think this is a viable strategy, because current quantum programming lan
 
 ## Internal data structure
 
-- A grammar is defined as a set of rule pointers.
+**A grammar** is defined as a set of rule pointers.
 ```c
 std::vector<std::shared_ptr<Rule>> rule_pointers;
 ```
-- A `Rule` is defined as a set of branches.
+**A `Rule`** is defined as a set of branches.
 ```c
 std::vector<Branch> branches;
 ```
-- A `Branch` is defined as a set of terms.
+- Each rule also has an associated `scope`, which is an 8-bit mask. We currently only use 3 bits, each to specify `INTERNAL`, `EXTERNAL` or `OWNED` scope. 
+
+```c
+#define EXTERNAL_SCOPE (1UL << 0)
+#define INTERNAL_SCOPE (1UL << 1)
+#define OWNED_SCOPE (1UL << 2)
+```
+**A `Branch`** is defined as a set of terms.
 ```c
 std::vector<Term> terms;
 ```
-- A `Term` is defined as either a pointer to `Rule` or a `std::string`.
-```c
+**A `Term`** is defined as either a pointer to `Rule` or a `std::string`.
+```
 std::variant<std::shared_ptr<Rule>, std::string> value;
 ```
 
@@ -39,7 +46,6 @@ disjunction = conjunction "or" conjunction  | conjunction "or" conjunction "or" 
 
 in the data structure.
 
-
 **Note:**
 
 The grammar builder is limited in the complexity of BNF syntax it recognises correctly, specifically when it comes to wildcards. For instance, it will **not** deal with rule definitions like
@@ -50,3 +56,118 @@ correctly.
 
 We haven't *yet* seen the need to add support for this, but we will probably have to add it at some point. The algorithm used to add terms to branches probably needs a [rework](https://github.com/QuteFuzz/QuteFuzz2.0/issues/32)
 
+## Grammar building
+
+Take the example below:
+```
+qubit_list  = qubit (", " qubit)*;
+
+qubit = 
+    singular_qubit 
+    | register_qubit
+    ;
+```
+
+First of all, any time a token that's a rule is seen, one of 2 things happens:
+- if the rule pointer already exists in `Grammar::rule_pointers`, it sets `Grammar::current_rule` to that pointer. 
+- if the rule pointer doesn't exist in `Grammar::rule_pointers`, it creates it, adds it to this vector, then sets `Grammar::current_rule` to that pointer. 
+
+The current rule is used to add branches to the correct rule.
+
+The token `qubit_list` will be seen first, and it has a special token type `Token::QUBIT_LIST`, which is a type of rule. When the `=` token is seen, the builder looks at the previous token, and uses it to check for existence of a rule with the corresponding token and scope.
+
+```c
+bool operator==(const Rule& other) const { 
+    bool scope_matches = (scope == NO_SCOPE) ? (scope == other.get_scope()) : (scope & other.get_scope());
+
+    return (token == other.get_token()) && scope_matches;
+}
+```
+*Definition of equality in `Rule`*
+
+So for the first rule definition `qubit_list  = qubit (", " qubit)*;`, a rule pointer is created for `qubit_list`, and returned. 
+
+Later on, when we see `qubit`, the current token instead of the previous token is used to check for existence of the rule. In the end, each instance of `qubit`, will point to its definition elsewhere in the grammar. When `qubit` is finally defined, it pulls the same pointer from `Grammar::rule_pointers`, and adds branches to it.
+
+## `INTERNAL`, `EXTERNAL`, `OWNED` keywords
+
+All rules have by default the `scope` flag set to 0. 
+
+These are used to change the scope of rule definitions like below. The scope is also carried to the rules declared within a rule definition, unless the rule declaration explicitly declares its own scope. 
+
+This is pulled from [`meta-grammar.qf`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/grammar_definitions/meta-grammar.qf)
+```
+INTERNAL {
+    qubit_def = singular_qubit_def | register_qubit_def;
+
+    bit_def = singular_bit_def | register_bit_def;
+}
+
+EXTERNAL {
+    qubit_def = singular_qubit_def | register_qubit_def;
+
+    bit_def = singular_bit_def | register_bit_def;
+}
+```
+
+Because rule pointers are checked for existence both on token matching and scope matching, this effectively leads to creation of 2 different rule pointers for each of the rules above, each with different scope flags.
+
+```
+qubit_def = singular_qubit_def  | register_qubit_def  ;  [scope flag (OWD INT EXT): 010]
+
+singular_qubit_def =  ;  [scope flag (OWD INT EXT): 010]
+
+register_qubit_def =  ;  [scope flag (OWD INT EXT): 010]
+
+bit_def = singular_bit_def  | register_bit_def  ;  [scope flag (OWD INT EXT): 010]
+
+singular_bit_def =  ;  [scope flag (OWD INT EXT): 010]
+
+register_bit_def =  ;  [scope flag (OWD INT EXT): 010]
+
+qubit_def = singular_qubit_def  | register_qubit_def  ;  [scope flag (OWD INT EXT): 001]
+
+singular_qubit_def =  ;  [scope flag (OWD INT EXT): 001]
+
+register_qubit_def =  ;  [scope flag (OWD INT EXT): 001]
+
+bit_def = singular_bit_def  | register_bit_def  ;  [scope flag (OWD INT EXT): 001]
+
+singular_bit_def =  ;  [scope flag (OWD INT EXT): 001]
+
+register_bit_def =  ;  [scope flag (OWD INT EXT): 001]
+```
+
+So in [`guppy.qf`](https://github.com/QuteFuzz/QuteFuzz2.0/blob/main/grammar_definitions/guppy.qf), which imports the meta-grammar, you can create a definition of `singular_qubit_def` in any scope
+```
+INTERNAL OWNED {
+
+qubit_defs = (qubit_def NEWLINE)*;
+
+singular_qubit_def = qubit_def_name "= qubit()";
+
+register_qubit_def = qubit_def_name "=array(qubit() for _ in range(" qubit_def_size "))";
+
+}
+
+EXTERNAL {
+
+qubit_defs = qubit_def (COMMA qubit_def)*;
+
+singular_qubit_def = qubit_def_name COLON "qubit";
+
+register_qubit_def = qubit_def_name ":array[qubit, " qubit_def_size "]";
+
+}
+```
+
+Which automatically adds branches to the rule with matching token and scope.
+
+To declare a rule with a specific scope, you do:
+```
+`body  = INTERNAL::qubit_defs NEWLINE compound_stmts;`
+```
+
+Note that one does not need to declare the exact scope, it works like a bitmask, not checked for exact equality. 
+
+Note that you can define scope for any rule you define, but it wouldn't make a difference in the generator i.e, the generator only expects resource definitions to use the scopes. 
