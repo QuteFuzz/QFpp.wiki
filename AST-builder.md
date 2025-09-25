@@ -14,6 +14,7 @@ Some of the rules used in the grammar have special semantics, as described below
 | `qubit_defs` | A set of qubit definitions | `qubit_defs = qubit_def (COMMA qubit_def)*;` |
 | `bit_defs` | A set of bit definitions | `bit_defs = (bit_def NEWLINE)+;` |
 
+**WORK IN PROGRESS: Table is incomplete**
 
 ### Example
 Consider this snippet:
