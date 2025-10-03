@@ -4,7 +4,7 @@ This repo is an upgrade of the [first version](https://github.com/QuteFuzz/QuteF
 We wanted to improve upon that work, focusing on scalability and better circuit generation techniques. We tackle these problems by making it possible to define the structure of the circuit in a BNF-style grammar, which is parsed, then used to build an AST. From the AST, a Directed Acyclic Graph (DAG) is built. We plan to calculate heuristics from the DAG, and use them as input to a neural network trained to maximize compiler coverage, thereby, creating a fuzzing tool capable of generating test cases that maximize compiler coverage in an compiler whose input language can be described using the BNF-style grammar.
 
 There's 4 main parts to the tool:
-1. **BNF-style grammar**: Parsed into a data structure that can be traversed by choose random branches from rules and following the terms from the chosen branch sequentially
-2. **AST building**: For any given term in a branch, a corresponding node is created and added to the AST. Each qubit tracks its path throughout the program. This information is used to construct the DAG.
+1. **Grammar**: This is a BNF-style grammar, parsed into a data structure that can be traversed by choose random branches from rules and following the terms from the chosen branch sequentially
+2. **AST builder**: For any given term in a branch, a corresponding node is created and added to the AST. Each qubit tracks its path throughout the program. This information is used to construct the DAG.
 3. **Program rendering**: Syntax terms from the AST are rendered into a `.py` file
 4. **Differential testing**: Programs are run through compilers, and outputs are compared using differential testing of probability distributions and state-vectors
