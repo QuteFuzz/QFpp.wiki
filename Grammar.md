@@ -87,6 +87,8 @@ in the data structure.
 
 ## Grammar building
 
+This section is a style guide that guides you along the do's and dont's of defining QuteFuzz grammar.
+
 Take the example below:
 ```
 qubit_list  = qubit (", " qubit)*;
@@ -97,9 +99,9 @@ qubit =
     ;
 ```
 
-First of all, any time a token that's a rule is seen, one of 2 things happens:
-- if the rule pointer already exists in `Grammar::rule_pointers`, it sets `Grammar::current_rule` to that pointer. 
-- if the rule pointer doesn't exist in `Grammar::rule_pointers`, it creates it, adds it to this vector, then sets `Grammar::current_rule` to that pointer. 
+When rule is seen, one of 2 things happen:
+- The rule pointer doesn't exist in `Grammar::rule_pointers`, so a new rule is created and added to this vector. `Grammar::current_rule` is then set to that new rule pointer.
+- The rule pointer already exists in `Grammar::rule_pointers`, and it only sets `Grammar::current_rule` to that pointer. 
 
 The current rule is used to add branches to the correct rule.
 
@@ -118,7 +120,7 @@ bool operator==(const Rule& other) const {
     return (token == other.get_token()) && scope_matches(scope, other.get_scope());
 }
 ```
-*Definition of equality in `Rule`*
+**Definition of equality in `Rule`**
 
 So for the first rule definition `qubit_list  = qubit (", " qubit)*;`, a rule pointer is created for `qubit_list`, and returned. 
 
