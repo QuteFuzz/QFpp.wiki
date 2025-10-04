@@ -1,8 +1,12 @@
-## Overview
+# Overview
 
 All code under `src/ast` and `include/ast` is used to build the AST given an entry point into a grammar. Starting from this entry point, random branches are chosen from the grammar and followed recursively until the entire AST has been built up. 
 
 Some of the rules used in the grammar have special semantics, as described below. You will notice that these special rules have corresponding nodes in the generation engine. This is because we often need to apply constraints on the number of children a certain node must generate in order for the final circuit to be well-formed. For example, a special `qubit_defs` node is needed such that it contains a constraint that allows the branch picker to pick a child branch which contains a certain number of `qubit_def` children.
+
+# Esssential rules needed for all QSSes
+
+There are special structures that are assumed to be in place for all QSSes, these include things like lines where qubits are defined and lines where a subroutine has its inputs and name defined. If a language does not have a straightforward way of generating it through these rules, the `.qf` grammar should be adapted to it to prevent too much variation in the AST generation.
 
 ## Special Rule semantics
 
@@ -118,6 +122,10 @@ class Gate_op_args : public Node {
 
 };
 ```
+
+# DAG
+
+This is an alternate, language agnostic representation of a quantum program that is best utilised for genetic algorithms to easily modify certain aspects of a quantum circuit, like the types of gates and how they connect without knowing the language it was generated in. The following section gives an overview of how the DAG is generated and can be used.
 
 ## AST as DAG
 
