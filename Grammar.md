@@ -224,11 +224,11 @@ disjunction = conjunction "or" conjunction  | conjunction "or" conjunction "or" 
 
 in the data structure.
 
-> **Note:**
-> The grammar builder is limited in the complexity of BNF syntax it recognises correctly, specifically when it comes to wildcards. For instance, it will > >**not** deal with rule definitions like
->```
->example_rule_def = (hello)* world ("i have arrived!")+; 
->```
->correctly. 
->
->We haven't *yet* seen the need to add support for this, but we will probably have to add it at some point. The algorithm used to add terms to branches >probably needs a [rework](https://github.com/QuteFuzz/QuteFuzz2.0/issues/32)
+**Note:**
+The grammar builder is limited in the complexity of BNF syntax it recognises correctly, specifically when it comes to wildcards. For instance, it will > >**not** deal with rule definitions like
+```
+example_rule_def = (hello)* world ("i have arrived!")+; 
+```
+correctly. 
+
+We haven't *yet* seen the need to add support for this, but we will probably have to add it at some point. The algorithm used to add terms to branches >probably needs a [rework](https://github.com/QuteFuzz/QuteFuzz2.0/issues/32)
