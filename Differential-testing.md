@@ -1,80 +1,253 @@
-# Overview
+# Differential Testing
 
-Differential testing in QuteFuzz's testing is performed by a single python library file called `lib.py`. This file contains all the testing procedures needed to perform on the generated quantum circuits/programs. There are a few conventions to adhere to if new testing functions need to be added, and built-in methods in a base class help to streamline some repeated processes like KS-tests, shot count formatting and plotting.
+## Overview
 
-## Testing Classes
+QuteFuzz differential testing compares quantum circuit execution across different implementations, optimization levels, and backends to detect compiler bugs.
 
-All quantum software stacks need a respsective class in `lib.py` that contains member functions that carry out differential testing on the random programs generated. QuteFuzz relies on the generated programs to have the testing library imported, the testing class instantiated and a specific testing method called.
+## Test Types
 
-In the grammar, a rule that is used by convention will be the `compiler call` rule. An example is shown below from the Guppy grammar file:
+### Optimization Level Testing
 
-```
-# Invoke guppyTesting class
-compiler_call = "gt = guppyTesting()" NEWLINE testing_method;
-
-# Call specific testing method and give the function call the required arguments
-testing_method = "gt.ks_diff_test(main_circuit" COMMA circuit_id RPAREN NEWLINE;
-```
-
-In `lib.py`, the different tests can then be defined as member functions of a child class to the `Base` class:
+Compares unoptimized circuits against optimized versions:
 
 ```python
-class guppyTesting(Base):
-    def __init__(self):
-        super().__init__()
+# Run circuit without optimization
+uncompiled_circ = backend.get_compiled_circuit(circuit, optimisation_level=0)
+result1 = backend.run(uncompiled_circ, shots=100000)
 
-    def ks_diff_test(self, circuit : Any, circuit_number : int) -> None:
-        ...
-        ...
-        # Define test procedures
+# Run circuit with optimization
+for level in range(1, 4):
+    compiled_circ = backend.get_compiled_circuit(circuit, optimisation_level=level)
+    result2 = backend.run(compiled_circ, shots=100000)
+    
+    # Compare distributions
+    ks_value = ks_test(result1.get_counts(), result2.get_counts())
 ```
 
-Typically, there should at least be one testing method defined, which is usually named `ks_diff_test()`. These tests would be applicable to Quantum Software Stacks whereby there is an optimisation stage that contains multiple optimisation levels, for which differential testing can then be easily done by comparing the uncompiled and therefore unoptimised circuit with every other optimisation level using KS-test. 
+Low KS test p-values (< 0.05) suggest the optimization changed circuit semantics.
 
-Alternative tests can also be done if conversion methods are available on the circuit object, for example pyTket can be converted to Qiskit and be run on AerBackend, or be run on PHIR directly.
+### Cross-Implementation Testing
 
-## Base Class and helper functions
+Compares different implementations of the same circuit:
 
-There are a variety of base class functionalities that should be leveraged if new language testing functions are added:
+**Pytket vs Guppy**:
+```python
+# Run circuit in Pytket
+pytket_counts = run_pytket(circuit)
 
-### `preprocess_counts`
+# Convert and run in Guppy
+guppy_circuit = guppy.load_pytket("circuit", circuit)
+guppy_counts = run_guppy(guppy_circuit)
 
-Input: `Counter[Tuple[str, ...], int]`
+ks_test(pytket_counts, guppy_counts)
+```
 
-Output: `Counter[int, int]`
+**Pytket vs QIR**:
+```python
+# Run circuit in Pytket
+pytket_counts = run_pytket(circuit)
 
-This is a cruicial method that helps to convert typical shot-based output into a consistent format that can be converted to histograms. It does this by converting typical shot output result tags that are in bitstrings like `1111` to its decimal counterpart `16`. This is made based on typical shot output results found in Cirq, Qiskit and pyTket but alternative conversion methods can be created if the input format is different for a new language.
+# Convert to QIR and run on emulator
+qir = pytket_to_qir(circuit)
+qir_counts = run_quantinuum_emulator(qir)
 
-### `ks-test`
+ks_test(pytket_counts, qir_counts)
+```
 
-Input: `counts1: Counter[int, int], counts2: Counter[int, int], total_shots: int`
+### Statevector Comparison
 
-Output: `float`
+For small circuits without measurement:
 
-This is the main testing functionality that enables differential testing. It takes in two counters consistent with the output type of `preprocess_counts()` and a specific number of shots that is expected from both counters, which should **always be the same**. The function then performs ks-test using scipy library and gives a `float` results that ranges from `0` to `1`, with `1` being that the two counters are identical, and `0` being that they are completely different.
+```python
+sv1 = backend.get_statevector(uncompiled_circuit)
+sv2 = backend.get_statevector(compiled_circuit)
 
-Values usually range between `1.0` to `0.05`, with lower values being rarer. Testing fuctions are set to take `0.05` as the threshold value to flag a particular circuit as interesting.
+fidelity = abs(np.vdot(sv1, sv2))
+# Should be 1.0 for equivalent circuits
+```
 
-### `compare_statevectors`
+## Test Framework
 
-Input: `sv1 : NDArray[np.complex128], sv2 : NDArray[np.complex128], precision: int = 6`
+### Base Class
 
-Output: `float`
+All testing inherits from `Base`:
 
-This is a function that compares the statevector outputs of any statevector simulator of the compiled circuit. This is the alternative to ks-test if it is available, and it works by checking if the dot product of the statevectors give a value of 1, indicating equivalence up to a global phase of the circuit unitary.
+```python
+class Base:
+    OUTPUT_DIR = Path("outputs")
+    TIMEOUT_SECONDS = 30
+    
+    def __init__(self):
+        self.parser = argparse.ArgumentParser()
+        self.parser.add_argument('--plot', action='store_true')
+        self.args = self.parser.parse_args()
+```
 
-### `save_interesting_circuit`
+### Language-Specific Classes
 
-Input: `circuit_number: int, interesting_dir: pathlib.Path`
+- `pytketTesting` - Pytket optimization and cross-implementation tests
+- `qiskitTesting` - Qiskit optimization tests
+- `guppyTesting` - Guppy compilation and QIR tests
+- `cirqTesting` - Cirq tests (work in progress)
 
-Output: `None`
+## KS Test
 
-This is a function that simply saves a circuit marked as interesting into a separate directory `interesting_dir` where the file will be named `circuit_XXX.py` where XXX is the circuit number. 
+The Kolmogorov-Smirnov test compares probability distributions:
 
-### `plot_histogram`
+```python
+def ks_test(counts1, counts2, total_shots):
+    # Convert counts to samples
+    sample1 = []
+    for outcome, count in counts1.items():
+        sample1 += [outcome] * count
+    
+    sample2 = []
+    for outcome, count in counts2.items():
+        sample2 += [outcome] * count
+    
+    # Run two-sample KS test
+    ks_stat, p_value = ks_2samp(sample1, sample2, method='asymp')
+    return p_value
+```
 
-Input: `res : Counter[int, int], title : str, compilation_level : int, circuit_number : int = 0`
+**Interpretation**:
+- p-value > 0.05: Distributions likely equivalent
+- p-value < 0.05: Distributions differ significantly
+- p-value < 0.02: Strong evidence of difference
 
-Output: `None`
+## Interesting Circuit Detection
 
-This is the plotting function, whereby shot-based simulations can be saved to the same directory as the tested quantum program under a `plots` directory. The histogram can have a unique title, stating its compilation level (if it has one). This is usually for looking at interesting circuits and comparing the difference in the shot-based output to find discrepancies.
+Circuits are saved if they exhibit:
+
+1. **Syntax errors**: Fuzzer bugs
+2. **Runtime errors**: Language implementation bugs
+3. **Low KS values**: Compiler bugs
+4. **Consistent low KS values**: Strong evidence (multiple levels < 0.02)
+
+```python
+def is_circuit_interesting(result):
+    reasons = []
+    
+    if result.had_syntax_error:
+        reasons.append("Syntax error (fuzzer bug)")
+    
+    if result.had_runtime_error:
+        reasons.append("Runtime error")
+    
+    if result.ks_values:
+        min_ks = min(result.ks_values)
+        if min_ks < 0.05:
+            reasons.append(f"Low KS: {min_ks:.4f}")
+        
+        low_count = sum(1 for ks in result.ks_values if ks < 0.02)
+        if low_count >= 2:
+            reasons.append(f"Consistent low KS: {low_count}")
+    
+    return len(reasons) > 0, "; ".join(reasons)
+```
+
+## Test Execution
+
+### Embedded Tests
+
+Generated circuits include test calls:
+
+```python
+# In pytket.qf grammar
+compiler_call = "pt = pytketTesting()" NEWLINE testing_method;
+
+testing_method = main_circuit_name ".measure_all()" NEWLINE 
+                 "pt.ks_diff_test(" main_circuit_name "," circuit_id ")";
+```
+
+Produces:
+
+```python
+pt = pytketTesting()
+main_circuit.measure_all()
+pt.ks_diff_test(main_circuit, 0)
+```
+
+### CI Pipeline Tests
+
+The `ci_pipeline.py` script orchestrates testing:
+
+```python
+def validate_generated_files_ci():
+    for circuit_dir in output_dirs:
+        script = circuit_dir / "circuit.py"
+        try:
+            run_command(f"python {script}")
+        except CalledProcessError as e:
+            if "SyntaxError" in e.stderr:
+                log("MALFORMED CIRCUIT - CI FAILED")
+                sys.exit(1)
+    
+    log("CI PASSED")
+```
+
+**CI mode**: Fails on first error
+**Nightly mode**: Collects all interesting circuits
+
+## Example Test Session
+
+```python
+# Generate test circuits
+./fuzzer
+> pytket program
+> 10
+
+# Run differential tests
+for circuit in outputs/circuit*/circuit.py:
+    python $circuit
+```
+
+Output:
+```
+Optimisation level 1 ks-test p-value: 0.823
+Optimisation level 2 ks-test p-value: 0.654
+Optimisation level 3 ks-test p-value: 0.012  # Low p-value!
+```
+
+The circuit is automatically saved to `outputs/interesting_circuits/`.
+
+## Test Configuration
+
+### Shot Counts
+
+Higher shots improve statistical power:
+
+```python
+# Optimization testing: 100k shots
+uncompiled_circ = backend.run(circuit, shots=100000)
+
+# Cross-implementation: 10k shots (faster)
+guppy_result = runner.run_shots(Quest(), n_shots=10000)
+
+# QIR testing: 1k shots (slower backend)
+qir_result = quantinuum.run(qir, n_shots=1000)
+```
+
+### Timeouts
+
+Prevent hanging on malformed circuits:
+
+```python
+TIMEOUT_SECONDS = 30
+
+with ThreadPoolExecutor(max_workers=1) as executor:
+    future = executor.submit(compile_circuit)
+    result = future.result(timeout=TIMEOUT_SECONDS)
+```
+
+### Plotting
+
+Enable with `--plot` flag:
+
+```python
+if self.plot:
+    plot_histogram(counts1, "Uncompiled", level=0)
+    plot_histogram(counts2, "Compiled", level=i)
+```
+
+Generates PNG histograms in circuit directories.
