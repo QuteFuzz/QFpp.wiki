@@ -54,3 +54,5 @@ cd build
 ```
 
 This creates 10 syntactically valid Pytket circuits in the `outputs/` directory.
+
+*This wiki was written with the help of Claude*
