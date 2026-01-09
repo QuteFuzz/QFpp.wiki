@@ -396,9 +396,3 @@ case QUBIT:
 ```
 
 5. **Output**: `circuit.H(q[0])`
-
-## Next Steps
-
-- [[Node System](https://claude.ai/chat/Node-System.md)](Node-System.md) - Deep dive into node types
-- [[Grammar System](https://claude.ai/chat/Grammar-System.md)](Grammar-System.md) - How rules are defined
-- [[Architecture](https://claude.ai/chat/Architecture.md)](Architecture.md) - Overall system design
