@@ -478,22 +478,6 @@ Prevents hanging on malformed circuits.
 2. Add test class inheriting from `Base`
 3. Reference in grammar `compiler_call`
 
-### Add Mutation Rule
-
-1. Extend `include/generator/mutate.h`
-2. Implement in `src/generator/mutate.cpp`
-3. Add to `Generator::mut_rules`
-
-## Performance Characteristics
-
-**Grammar parsing**: O(n) where n = file size. One-time cost.
-
-**AST construction**: O(m) where m = output size. Varies by grammar.
-
-**Constraint checking**: O(b × c) where b = branches, c = constraints. Can be slow for complex constraints.
-
-**Printing**: O(n) where n = nodes. Linear traversal.
-
 ## Error Handling
 
 **Grammar errors**: Caught during parsing, program exits.
