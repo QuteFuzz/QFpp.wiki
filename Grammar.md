@@ -125,10 +125,10 @@ Constraints control branch selection and resource usage.
 Defined inline using `[ ]` and `< >`:
 
 ```
-gate_name = h | x | y [2]<z>;
+gate_name = h | x | y [2<z>];
 ```
 
-This means: "Include exactly 2 instances of z in the branch."
+This means: "Include exactly 2 instances of z in the branch y." Note that these rules are inherited to all children branches by default, and therefore all downstream branches of y will also contain the restriction of needing exactly 2 occurences of z.
 
 ### Syntax
 
